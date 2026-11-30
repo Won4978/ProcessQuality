@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.processquality.mapper.DefectMapper">
+
+    <select id="types" resultType="com.processquality.dto.DefectTypeDTO">
+        SELECT *
+        FROM defect_type
+        ORDER BY defect_type_id
+    </select>
+
+    <select id="findByWorkId" resultType="com.processquality.dto.DefectDTO">
+        SELECT f.*,
+               a.department_name AS detected_department_name,
+               b.department_name AS origin_department_name,
+               t.defect_name
+        FROM defect f
+        JOIN department a ON a.department_id = f.detected_department_id
+        JOIN department b ON b.department_id = f.origin_department_id
+        JOIN defect_type t ON t.defect_type_id = f.defect_type_id
+        WHERE f.work_id = #{id}
+        ORDER BY f.defect_id
+    </select>
+
+    <insert id="insert">
+        INSERT INTO defect (
+            work_id, detected_department_id, origin_department_id,
+            defect_type_id, worker_name, origin_worker_name, quantity, remark
+        ) VALUES (
+            #{workId}, #{detectedDepartmentId}, #{originDepartmentId},
+            #{defectTypeId}, #{workerName}, #{originWorkerName,jdbcType=VARCHAR},
+            #{quantity}, #{remark}
+        )
+    </insert>
+
+    <delete id="deleteByWorkId">
+        DELETE FROM defect
+        WHERE work_id = #{id}
+    </delete>
+
+    <!-- 공정별 투입/완료 수량을 먼저 집계하고, 발생 공정의 불량 합계를 결합한다.
+         불량 종류 검색은 불량 수량에만 적용하고 생산 수량은 유지한다. -->
+    <select id="processStatistics" resultType="com.processquality.dto.StatisticsDTO">
+        SELECT d.department_name,
+               COALESCE(prod.input_quantity, 0) AS input_quantity,
+               COALESCE(prod.output_quantity, 0) AS output_quantity,
+               COALESCE(bad.quantity, 0) AS quantity
+        FROM department d
+        LEFT JOIN (
+            SELECT wp.department_id,
+                   SUM(wp.input_quantity) AS input_quantity,
+                   SUM(CASE WHEN wp.status = 'COMPLETED'
+                            THEN COALESCE(wp.output_quantity, 0) ELSE 0 END) AS output_quantity
+            FROM work_process wp
+            JOIN work_order w ON w.work_id = wp.work_id
+            JOIN product p ON p.product_id = w.product_id
+            <where>
+                <if test="size != null and size != ''">AND p.size = #{size}</if>
+            </where>
+            GROUP BY wp.department_id
+        ) prod ON prod.department_id = d.department_id
+        LEFT JOIN (
+            SELECT f.origin_department_id,
+                   SUM(f.quantity) AS quantity
+            FROM defect f
+            JOIN work_order w ON w.work_id = f.work_id
+            JOIN product p ON p.product_id = w.product_id
+            <where>
+                <if test="size != null and size != ''">AND p.size = #{size}</if>
+                <if test="typeId != null">AND f.defect_type_id = #{typeId}</if>
+            </where>
+            GROUP BY f.origin_department_id
+        ) bad ON bad.origin_department_id = d.department_id
+        ORDER BY FIELD(d.department_name, 'FLUTE', 'THREAD', 'CHAMFER', 'INSPECTION')
+    </select>
+
+    <!-- 제품 전체의 분모는 공정 투입 합계가 아니라 작업번호별 최초 투입량이다.
+         최종 검사 완료 수량은 실제 검사 공정의 출력만 합산한다. -->
+    <select id="productStatistics" resultType="com.processquality.dto.StatisticsDTO">
+        SELECT COALESCE(SUM(w.quantity), 0) AS input_quantity,
+               COALESCE(SUM(final_process.output_quantity), 0) AS output_quantity,
+               COALESCE(SUM(bad.quantity), 0) AS quantity
+        FROM work_order w
+        JOIN product p ON p.product_id = w.product_id
+        LEFT JOIN (
+            SELECT wp.work_id,
+                   SUM(COALESCE(wp.output_quantity, 0)) AS output_quantity
+            FROM work_process wp
+            JOIN department d ON d.department_id = wp.department_id
+            WHERE d.department_name = 'INSPECTION'
+              AND wp.status = 'COMPLETED'
+            GROUP BY wp.work_id
+        ) final_process ON final_process.work_id = w.work_id
+        LEFT JOIN (
+            SELECT f.work_id,
+                   SUM(f.quantity) AS quantity
+            FROM defect f
+            <where>
+                <if test="typeId != null">AND f.defect_type_id = #{typeId}</if>
+            </where>
+            GROUP BY f.work_id
+        ) bad ON bad.work_id = w.work_id
+        <where>
+            <if test="size != null and size != ''">AND p.size = #{size}</if>
+        </where>
+    </select>
+
+    <!-- 담당 공정의 투입과 발생 작업자의 불량을 각각 집계한다.
+         불량이 없는 작업자도 남기고, 미확인 작업자 불량은 따로 표시한다. -->
+    <select id="workerStatistics" resultType="com.processquality.dto.StatisticsDTO">
+        SELECT group_name,
+               SUM(input_quantity) AS input_quantity,
+               SUM(output_quantity) AS output_quantity,
+               SUM(quantity) AS quantity
+        FROM (
+            SELECT NULLIF(TRIM(wp.worker_name), '') AS group_name,
+                   wp.input_quantity,
+                   CASE WHEN wp.status = 'COMPLETED'
+                        THEN COALESCE(wp.output_quantity, 0) ELSE 0 END AS output_quantity,
+                   0 AS quantity
+            FROM work_process wp
+            WHERE wp.department_id = #{departmentId}
+              AND wp.status IN ('IN_PROGRESS', 'COMPLETED')
+            UNION ALL
+            SELECT NULLIF(TRIM(f.origin_worker_name), '') AS group_name,
+                   0 AS input_quantity,
+                   0 AS output_quantity,
+                   f.quantity
+            FROM defect f
+            WHERE f.origin_department_id = #{departmentId}
+        ) worker_totals
+        GROUP BY group_name
+        ORDER BY CASE WHEN group_name IS NULL THEN 1 ELSE 0 END,
+                 CASE WHEN SUM(input_quantity) = 0 THEN 1 ELSE 0 END,
+                 SUM(quantity) / NULLIF(SUM(input_quantity), 0) DESC,
+                 group_name
+    </select>
+
+</mapper>

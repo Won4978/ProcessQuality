@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.processquality.mapper.ProductMapper">
+
+    <select id="findAll" resultType="com.processquality.dto.ProductDTO">SELECT p.*, (SELECT COUNT(*) FROM work_order w WHERE w.product_id=p.product_id) AS work_count FROM product p ORDER BY p.edp</select>
+    <!-- EDP의 일부만 입력해도 검색할 수 있다. -->
+    <select id="searchByEdp" resultType="com.processquality.dto.ProductDTO">
+        SELECT p.*, (SELECT COUNT(*) FROM work_order w WHERE w.product_id=p.product_id) AS work_count FROM product p
+        WHERE LOCATE(#{edp}, p.edp) &gt; 0
+        ORDER BY p.edp
+    </select>
+    <select id="findById" resultType="com.processquality.dto.ProductDTO">SELECT * FROM product WHERE product_id=#{id}</select>
+    <insert id="insert">INSERT INTO product(edp,size) VALUES(#{edp},#{size})</insert>
+
+    <select id="lockById" resultType="com.processquality.dto.ProductDTO">
+        SELECT * FROM product WHERE product_id=#{id} FOR UPDATE
+    </select>
+    <select id="countWorks" resultType="long">
+        SELECT COUNT(*) FROM work_order WHERE product_id=#{id}
+    </select>
+    <update id="update">
+        UPDATE product SET edp=#{edp}, size=#{size} WHERE product_id=#{productId}
+    </update>
+    <delete id="delete">DELETE FROM product WHERE product_id=#{id}</delete>
+</mapper>

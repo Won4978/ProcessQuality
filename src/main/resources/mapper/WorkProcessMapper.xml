@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.processquality.mapper.WorkProcessMapper">
+
+    <!-- 아직 완료되지 않은 작업의 현재 공정과 제품 정보를 조회 -->
+    <select id="findActiveProcesses" resultType="com.processquality.dto.WorkProcessDTO">
+        SELECT wp.*, d.department_name, w.work_no, p.edp, p.size,
+               COALESCE((SELECT SUM(f.quantity) FROM defect f
+                         WHERE f.work_id = wp.work_id
+                           AND f.detected_department_id = wp.department_id), 0) AS defect_quantity
+        FROM work_process wp
+        JOIN department d ON d.department_id = wp.department_id
+        JOIN work_order w ON w.work_id = wp.work_id
+        JOIN product p ON p.product_id = w.product_id
+        WHERE w.status = 'IN_PROGRESS'
+          AND wp.status IN ('WAITING', 'IN_PROGRESS')
+        ORDER BY FIELD(d.department_name, 'FLUTE', 'THREAD', 'CHAMFER', 'INSPECTION'), wp.process_id
+    </select>
+
+    <select id="departments" resultType="com.processquality.dto.DepartmentDTO">SELECT * FROM department ORDER BY FIELD(department_name,'FLUTE','THREAD','CHAMFER','INSPECTION')</select>
+    <sql id="detail">SELECT wp.*, d.department_name, COALESCE((SELECT SUM(f.quantity) FROM defect f WHERE f.work_id=wp.work_id AND f.detected_department_id=wp.department_id),0) AS defect_quantity FROM work_process wp JOIN department d ON d.department_id=wp.department_id</sql>
+    <select id="findByWorkId" resultType="com.processquality.dto.WorkProcessDTO"><include refid="detail"/> WHERE wp.work_id=#{id} ORDER BY FIELD(d.department_name,'FLUTE','THREAD','CHAMFER','INSPECTION')</select>
+    <select id="active" resultType="com.processquality.dto.WorkProcessDTO"><include refid="detail"/> WHERE wp.work_id=#{id} AND wp.status IN ('WAITING','IN_PROGRESS') ORDER BY wp.process_id LIMIT 1</select>
+    <insert id="insert">INSERT INTO work_process(work_id,department_id,input_quantity,status) VALUES(#{workId},#{departmentId},#{inputQuantity},'WAITING')</insert>
+    <update id="start">UPDATE work_process SET status='IN_PROGRESS',started_at=NOW(),worker_name=#{workerName} WHERE process_id=#{id} AND status='WAITING'</update>
+    <update id="complete">UPDATE work_process SET status='COMPLETED',output_quantity=#{quantity},completed_at=NOW() WHERE process_id=#{id} AND status='IN_PROGRESS'</update>
+
+    <delete id="deleteByWorkId">DELETE FROM work_process WHERE work_id=#{id}</delete>
+
+</mapper>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="processTable(rows, summary)" class="tablewrap">
+    <table class="statistics-table">
+        <thead>
+            <tr>
+                <th scope="col">工程名</th>
+                <th scope="col">投入数量</th>
+                <th scope="col">作業完了数量</th>
+                <th scope="col">不良・損失数量</th>
+                <th scope="col">不良率 (%)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="r : ${rows}"
+                th:with="chartName=${@labels.jp(r.departmentName)}"
+                th:attr="data-chart-name=${chartName},
+                         data-input=${r.inputQuantity},
+                         data-output=${r.outputQuantity},
+                         data-defects=${r.quantity}">
+                <th scope="row" th:text="${chartName}"></th>
+                <td th:text="${#numbers.formatInteger(r.inputQuantity, 1, 'COMMA')}"></td>
+                <td th:text="${#numbers.formatInteger(r.outputQuantity, 1, 'COMMA')}"></td>
+                <td class="statistics-defects" th:classappend="${r.quantity == 0 ? 'zero' : ''}" th:text="${#numbers.formatInteger(r.quantity, 1, 'COMMA')}"></td>
+                <td class="statistics-percent" th:text="${@labels.rate(r.quantity, r.inputQuantity)}"></td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr>
+                <th scope="row">製品全体（初回・最終）</th>
+                <td th:text="${#numbers.formatInteger(summary.inputQuantity, 1, 'COMMA')}"></td>
+                <td th:text="${#numbers.formatInteger(summary.outputQuantity, 1, 'COMMA')}"></td>
+                <td th:text="${#numbers.formatInteger(summary.quantity, 1, 'COMMA')}"></td>
+                <td class="statistics-percent" th:text="${@labels.rate(summary.quantity, summary.inputQuantity)}"></td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+    <body>
+        <header th:fragment="header" class="header">
+            <a class="brand" th:href="@{/}">ProcessQuality <small>工程品質管理システム</small></a>
+            <nav th:if="${viewer != null}">
+                <a th:if="${isAdmin}" th:href="@{/admin}">管理者</a>
+                <a th:if="${isAdmin}" th:href="@{/admin/products}">製品管理</a>
+                <a th:href="@{/work-orders}">作業一覧</a>
+                <a th:if="${isAdmin}" th:href="@{/statistics}">不良集計</a>
+                <span th:text="${viewer}"></span>
+                <form th:action="@{/members/logout}" method="post">
+                    <button type="submit" class="secondary">ログアウト</button>
+                </form>
+            </nav>
+        </header>
+    </body>
+</html>

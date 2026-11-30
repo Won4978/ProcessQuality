@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>作業一覧 | ProcessQuality</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/work-orders.css}">
+</head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main>
+    <p class="notice" th:if="${message != null}" th:text="${message}"></p>
+    <p class="error" th:if="${error != null}" th:text="${error}"></p>
+
+    <h1>作業一覧</h1>
+    <p>作業番号を選択して工程を進めます。</p>
+
+    <section class="panel">
+        <!-- 검색 조건은 함께 적용되며 새로 검색하면 1페이지부터 조회한다. -->
+        <form class="filters work-search" method="get" th:action="@{/work-orders}">
+            <label>
+                作業番号
+                <input type="search" name="workNo" th:value="${workNo}"
+                       placeholder="例：4001" maxlength="30" autocomplete="off">
+            </label>
+            <label>
+                EDP
+                <input type="search" name="edp" th:value="${edp}"
+                       placeholder="例：M4001" maxlength="30" autocomplete="off">
+            </label>
+            <label>
+                現在の工程
+                <select name="departmentId">
+                    <option value="">すべて</option>
+                    <option th:each="d : ${departments}"
+                            th:value="${d.departmentId}"
+                            th:selected="${d.departmentId == departmentId}"
+                            th:text="${@labels.jp(d.departmentName)}"></option>
+                </select>
+            </label>
+            <button type="submit">検索</button>
+            <a class="button secondary" th:href="@{/work-orders}">全件表示</a>
+        </form>
+        <p class="muted work-result-count"
+           th:text="|検索結果：${totalCount}件 / 表示：${firstRow}～${lastRow}件|">
+            検索結果：0件 / 表示：0～0件
+        </p>
+    </section>
+
+    <section class="panel">
+        <div class="tablewrap work-table">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">作業番号</th>
+                    <th scope="col">EDP</th>
+                    <th scope="col">サイズ</th>
+                    <th scope="col">初期投入</th>
+                    <th scope="col">累計不良・損失</th>
+                    <th scope="col">累計率</th>
+                    <th scope="col">現在の工程</th>
+                    <th scope="col">状態</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="w : ${works}">
+                    <td>
+                        <a th:href="@{/work-orders/{id}(id=${w.workId})}"
+                           th:text="${w.workNo}"></a>
+                    </td>
+                    <td th:text="${w.edp}"></td>
+                    <td th:text="${w.size}"></td>
+                    <td th:text="${w.quantity}"></td>
+                    <td th:text="${w.defectQuantity}"></td>
+                    <td th:text="${@labels.rate(w.defectQuantity, w.quantity)}"></td>
+                    <td th:text="${@labels.jp(w.currentDepartmentName)}"></td>
+                    <td th:text="${w.status == 'COMPLETED' ? @labels.jp(w.status) : @labels.jp(w.currentProcessStatus)}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(works)}">
+                    <td colspan="8">該当する作業がありません。</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 모든 페이지 링크에 현재 검색 조건을 전달한다. -->
+        <div class="work-pagination" role="navigation" aria-label="作業一覧のページ"
+             th:if="${totalPages > 1}">
+            <a class="work-page-link" th:if="${currentPage > 1}"
+               th:href="@{/work-orders(workNo=${workNo},edp=${edp},departmentId=${departmentId},page=1)}">
+                最初
+            </a>
+            <a class="work-page-link" th:if="${currentPage > 1}"
+               th:href="@{/work-orders(workNo=${workNo},edp=${edp},departmentId=${departmentId},page=${currentPage - 1})}">
+                前へ
+            </a>
+            <span class="work-page-disabled" th:unless="${currentPage > 1}" aria-disabled="true">前へ</span>
+
+            <th:block th:each="n : ${#numbers.sequence(firstPage, lastPage)}">
+                <span class="work-page-current" th:if="${n == currentPage}"
+                      aria-current="page" th:text="${n}"></span>
+                <a class="work-page-link" th:unless="${n == currentPage}"
+                   th:href="@{/work-orders(workNo=${workNo},edp=${edp},departmentId=${departmentId},page=${n})}"
+                   th:text="${n}"></a>
+            </th:block>
+
+            <a class="work-page-link" th:if="${currentPage < totalPages}"
+               th:href="@{/work-orders(workNo=${workNo},edp=${edp},departmentId=${departmentId},page=${currentPage + 1})}">
+                次へ
+            </a>
+            <span class="work-page-disabled" th:unless="${currentPage < totalPages}" aria-disabled="true">次へ</span>
+            <a class="work-page-link" th:if="${currentPage < totalPages}"
+               th:href="@{/work-orders(workNo=${workNo},edp=${edp},departmentId=${departmentId},page=${totalPages})}">
+                最後
+            </a>
+        </div>
+        <p class="muted work-page-summary" th:if="${totalCount > 0}"
+           th:text="|${currentPage} / ${totalPages} ページ（1ページ10件）|"></p>
+    </section>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

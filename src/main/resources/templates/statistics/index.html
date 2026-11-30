@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>不良集計 | ProcessQuality</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/statistics.css}">
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"></script>
+    <script defer th:src="@{/js/statistics.js}"></script>
+</head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main class="statistics-page">
+    <h1>不良集計</h1>
+    <p>工程・不良種類・サイズ・作業者ごとの品質実績を確認します。</p>
+    <p class="notice" th:if="${message != null}" th:text="${message}"></p>
+    <p class="error" th:if="${error != null}" th:text="${error}"></p>
+
+    <section class="panel statistics-section" id="overall">
+        <h2>1. 全体不良率</h2>
+        <div class="statistics-summary">
+            <div>
+                <span>製品全体の不良・損失率</span>
+                <strong class="statistics-rate" th:text="${@labels.rate(overallSummary.quantity, overallSummary.inputQuantity)}"></strong>
+            </div>
+            <div>
+                <span>初回投入数量</span>
+                <strong th:text="${#numbers.formatInteger(overallSummary.inputQuantity, 1, 'COMMA')}"></strong>
+            </div>
+            <div>
+                <span>最終検査完了数量（良品）</span>
+                <strong th:text="${#numbers.formatInteger(overallSummary.outputQuantity, 1, 'COMMA')}"></strong>
+            </div>
+            <div>
+                <span>不良・損失数量</span>
+                <strong th:text="${#numbers.formatInteger(overallSummary.quantity, 1, 'COMMA')}"></strong>
+            </div>
+        </div>
+        <div th:replace="~{statistics/process-table :: processTable(${overallRows}, ${overallSummary})}"></div>
+        <div class="statistics-chart">
+            <h3>工程別不良率比較</h3>
+            <div class="statistics-chart-scroll">
+                <div class="statistics-chart-plot" hidden>
+                    <canvas role="img" aria-label="工程別不良率比較"></canvas>
+                    <div class="statistics-chart-fallback" hidden></div>
+                </div>
+            </div>
+            <p class="statistics-chart-empty muted">比較できる投入実績がありません。</p>
+            <p class="statistics-chart-note muted">縦軸：不良率 (%) ／ 同じ画面内のグラフは共通の目盛りで表示します。</p>
+        </div>
+        <p class="muted statistics-note">
+            全体不良率 = 全不良・損失数量 ÷ 初回投入数量。工程別不良率 = 発生不良・損失数量 ÷ 当該工程投入数量。
+            作業待ち・作業中の投入を含む累計のため、途中の数値は暫定値です。
+            完了数量は実際の良品引渡数量であり、後工程で発見された不良は発生工程に計上します。
+        </p>
+    </section>
+
+    <section class="panel statistics-section" id="detail">
+        <h2>2. 詳細不良集計</h2>
+        <div class="statistics-quick-filters">
+            <form th:action="@{/statistics#detail}" method="get" class="statistics-choice-row">
+                <input type="hidden" name="workerDepartmentId" th:value="${workerDepartmentId}">
+                <input type="hidden" name="searchBy" value="size">
+                <span class="statistics-choice-label">サイズ別</span>
+                <div class="statistics-choice-buttons">
+                    <button type="submit" name="size" value="M4" class="statistics-choice"
+                            th:classappend="${searchBy == 'size' and size == 'M4' ? 'is-selected' : ''}"
+                            th:attr="aria-pressed=${searchBy == 'size' and size == 'M4'}">M4</button>
+                    <button type="submit" name="size" value="M5" class="statistics-choice"
+                            th:classappend="${searchBy == 'size' and size == 'M5' ? 'is-selected' : ''}"
+                            th:attr="aria-pressed=${searchBy == 'size' and size == 'M5'}">M5</button>
+                    <button type="submit" name="size" value="M6" class="statistics-choice"
+                            th:classappend="${searchBy == 'size' and size == 'M6' ? 'is-selected' : ''}"
+                            th:attr="aria-pressed=${searchBy == 'size' and size == 'M6'}">M6</button>
+                </div>
+            </form>
+            <form th:action="@{/statistics#detail}" method="get" class="statistics-choice-row">
+                <input type="hidden" name="workerDepartmentId" th:value="${workerDepartmentId}">
+                <input type="hidden" name="searchBy" value="defect">
+                <span class="statistics-choice-label">不良種類別</span>
+                <div class="statistics-choice-buttons">
+                    <button th:each="t : ${types}" type="submit" name="typeId" class="statistics-choice"
+                            th:value="${t.defectTypeId}"
+                            th:classappend="${searchBy == 'defect' and t.defectTypeId == typeId ? 'is-selected' : ''}"
+                            th:attr="aria-pressed=${searchBy == 'defect' and t.defectTypeId == typeId}"
+                            th:text="${@labels.jp(t.defectName)}"></button>
+                </div>
+            </form>
+            <a class="statistics-clear" th:href="@{/statistics(workerDepartmentId=${workerDepartmentId})} + '#detail'">選択をクリア</a>
+        </div>
+        <div th:if="${detailTitle != null}">
+            <div class="statistics-detail-heading">
+                <h3 th:text="|${@labels.jp(detailTitle)}の工程別不良状況|"></h3>
+            </div>
+            <div class="statistics-detail-summary">
+                <div>
+                    <span>不良・損失数量</span>
+                    <strong th:text="${#numbers.formatInteger(detailSummary.quantity, 1, 'COMMA')} + ' EA'"></strong>
+                </div>
+                <div>
+                    <span>製品全体の不良率</span>
+                    <strong class="statistics-rate"
+                            th:text="${@labels.rate(detailSummary.quantity, detailSummary.inputQuantity)}"></strong>
+                </div>
+                <div>
+                    <span>最多発生工程（数量基準）</span>
+                    <strong id="detailTopProcess">—</strong>
+                </div>
+            </div>
+            <div class="statistics-chart" id="detailChart">
+                <div class="statistics-chart-heading">
+                    <h3 id="detailChartTitle">工程別不良数量比較</h3>
+                    <div class="statistics-choice-buttons" role="group" aria-label="グラフの表示単位">
+                        <button type="button" class="statistics-choice is-selected" data-metric="quantity"
+                                aria-pressed="true">不良数量 (EA)</button>
+                        <button type="button" class="statistics-choice" data-metric="rate"
+                                aria-pressed="false">不良率 (%)</button>
+                    </div>
+                </div>
+                <div class="statistics-chart-scroll">
+                    <div class="statistics-chart-plot" hidden>
+                        <canvas role="img" aria-label="工程別不良数量比較"></canvas>
+                        <div class="statistics-chart-fallback" hidden></div>
+                    </div>
+                </div>
+                <p class="statistics-chart-empty muted">比較できる投入実績がありません。</p>
+                <p class="statistics-chart-note muted">縦軸：不良・損失数量 (EA)</p>
+            </div>
+            <div th:replace="~{statistics/process-table :: processTable(${detailRows}, ${detailSummary})}"></div>
+            <p class="muted statistics-note" th:if="${searchBy == 'defect'}">
+                不良種類の検索では、投入・完了数量は全種類の実績を表示し、不良数量のみ選択した種類に限定します。
+            </p>
+            <p class="muted statistics-note" th:if="${searchBy == 'size'}">
+                サイズの検索では、選択したサイズの投入・完了・不良数量のみ集計します。
+            </p>
+        </div>
+        <p class="statistics-empty" th:if="${detailTitle == null}">上のサイズまたは不良種類を選択してください。</p>
+    </section>
+
+    <section class="panel statistics-section" id="workers">
+        <h2>3. 作業者別不良集計</h2>
+        <form th:action="@{/statistics}" method="get" class="filters statistics-filters">
+            <input type="hidden" name="searchBy" th:value="${searchBy}">
+            <input type="hidden" name="size" th:value="${size}">
+            <input type="hidden" name="typeId" th:value="${typeId}">
+            <label>
+                工程選択
+                <select name="workerDepartmentId" required>
+                    <option th:each="d : ${departments}"
+                            th:value="${d.departmentId}"
+                            th:selected="${d.departmentId == workerDepartmentId}"
+                            th:text="${@labels.jp(d.departmentName)}"></option>
+                </select>
+            </label>
+            <button type="submit">表示</button>
+        </form>
+        <div class="tablewrap" th:if="${!#lists.isEmpty(workerRows)}">
+            <table class="statistics-table">
+                <thead>
+                    <tr>
+                        <th scope="col">作業者</th>
+                        <th scope="col">投入数量</th>
+                        <th scope="col">作業完了数量</th>
+                        <th scope="col">不良・損失数量</th>
+                        <th scope="col">不良率 (%)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="r : ${workerRows}"
+                        th:attr="data-chart-name=${r.groupName},data-input=${r.inputQuantity},data-output=${r.outputQuantity},data-defects=${r.quantity}">
+                        <th scope="row">
+                            <span th:if="${r.groupName != null}" th:text="${r.groupName}" translate="no"></span>
+                            <span th:if="${r.groupName == null}">未確認</span>
+                        </th>
+                        <td th:text="${#numbers.formatInteger(r.inputQuantity, 1, 'COMMA')}"></td>
+                        <td th:text="${#numbers.formatInteger(r.outputQuantity, 1, 'COMMA')}"></td>
+                        <td class="statistics-defects" th:classappend="${r.quantity == 0 ? 'zero' : ''}" th:text="${#numbers.formatInteger(r.quantity, 1, 'COMMA')}"></td>
+                        <td class="statistics-percent" th:text="${r.groupName == null ? '—' : @labels.rate(r.quantity, r.inputQuantity)}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="statistics-empty" th:if="${#lists.isEmpty(workerRows)}">該当する作業実績がありません。</p>
+        <div class="statistics-chart" th:if="${!#lists.isEmpty(workerRows)}">
+            <h3>作業者別不良率比較</h3>
+            <div class="statistics-chart-scroll">
+                <div class="statistics-chart-plot" hidden>
+                    <canvas role="img" aria-label="作業者別不良率比較"></canvas>
+                    <div class="statistics-chart-fallback" hidden></div>
+                </div>
+            </div>
+            <p class="statistics-chart-empty muted">比較できる投入実績がありません。</p>
+            <p class="statistics-chart-note muted">縦軸：不良率 (%) ／ 同じ画面内のグラフは共通の目盛りで表示します。</p>
+        </div>
+        <p class="muted statistics-note">
+            発生作業者に帰属する不良・損失数量 ÷ 担当工程の投入数量。作業開始済みの投入を含みます。
+            未確認の不良は作業者に割り当てず、不良率を表示しません。作業者比較は詳細検索とは独立しています。
+        </p>
+    </section>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

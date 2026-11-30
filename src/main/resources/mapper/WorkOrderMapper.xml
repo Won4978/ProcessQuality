@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.processquality.mapper.WorkOrderMapper">
+
+    <sql id="detail">SELECT w.*, p.edp, p.size, COALESCE((SELECT SUM(d.quantity) FROM defect d WHERE d.work_id=w.work_id),0) AS defect_quantity FROM work_order w JOIN product p ON p.product_id=w.product_id</sql>
+    <!-- 현재 진행 중이거나 대기 중인 공정만 현재 공정으로 표시한다. -->
+    <sql id="workListFrom">
+        FROM work_order w
+        JOIN product p ON p.product_id = w.product_id
+        LEFT JOIN work_process wp ON wp.work_id = w.work_id
+            AND w.status = 'IN_PROGRESS'
+            AND wp.status IN ('WAITING', 'IN_PROGRESS')
+        LEFT JOIN department dept ON dept.department_id = wp.department_id
+    </sql>
+
+    <sql id="workListColumns">
+        SELECT w.*, p.edp, p.size,
+               COALESCE((
+                   SELECT SUM(d.quantity)
+                   FROM defect d
+                   WHERE d.work_id = w.work_id
+               ), 0) AS defect_quantity,
+               dept.department_name AS current_department_name,
+               wp.status AS current_process_status
+    </sql>
+
+    <!-- 건수 조회와 페이지 조회에 같은 검색 조건을 적용한다. -->
+    <sql id="workListFilter">
+        <where>
+            <if test="workNo != null and workNo != ''">
+                AND LOCATE(#{workNo}, w.work_no) = 1
+            </if>
+            <if test="edp != null and edp != ''">
+                AND LOCATE(#{edp}, p.edp) = 1
+            </if>
+            <if test="departmentId != null">
+                AND dept.department_id = #{departmentId}
+            </if>
+        </where>
+    </sql>
+
+    <!-- 관리자 현황판용 전체 조회 -->
+    <select id="findAll" resultType="com.processquality.dto.WorkOrderDTO">
+        <include refid="workListColumns"/>
+        <include refid="workListFrom"/>
+        ORDER BY w.work_id DESC
+    </select>
+
+    <select id="countSearch" resultType="int">
+        SELECT COUNT(*)
+        <include refid="workListFrom"/>
+        <include refid="workListFilter"/>
+    </select>
+
+    <select id="findPage" resultType="com.processquality.dto.WorkOrderDTO">
+        <include refid="workListColumns"/>
+        <include refid="workListFrom"/>
+        <include refid="workListFilter"/>
+        ORDER BY w.work_id DESC
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="findById" resultType="com.processquality.dto.WorkOrderDTO"><include refid="detail"/> WHERE w.work_id=#{id}</select>
+    <select id="lockById" resultType="com.processquality.dto.WorkOrderDTO">SELECT * FROM work_order WHERE work_id=#{id} FOR UPDATE</select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="workId">INSERT INTO work_order(work_no,product_id,quantity,status) VALUES(#{workNo},#{productId},#{quantity},'IN_PROGRESS')</insert>
+    <update id="complete">UPDATE work_order SET status='COMPLETED',completed_at=NOW() WHERE work_id=#{id}</update>
+
+    <delete id="deleteById">DELETE FROM work_order WHERE work_id=#{id}</delete>
+
+</mapper>

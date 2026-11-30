@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.processquality.mapper.WorkSequenceMapper">
+    <!-- 사이즈별 번호를 발행하는 동안 해당 행을 잠근다. -->
+    <select id="lockNumber" resultType="java.lang.Integer">
+        SELECT last_number FROM work_sequence WHERE size=#{size} FOR UPDATE
+    </select>
+    <update id="updateNumber">
+        UPDATE work_sequence SET last_number=#{number} WHERE size=#{size}
+    </update>
+</mapper>

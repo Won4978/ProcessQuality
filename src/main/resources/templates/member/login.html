@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>ログイン | ProcessQuality</title>
+        <link rel="stylesheet" th:href="@{/css/style.css}">
+    </head>
+    <body>
+        <header th:replace="~{fragments/header :: header}"></header>
+        <main class="auth">
+            <p class="notice" th:if="${message != null}" th:text="${message}"></p>
+            <p class="error" th:if="${error != null}" th:text="${error}"></p>
+            <section class="panel">
+                <h1>ログイン</h1>
+                <p>作業者・管理者共通</p>
+                <p class="error" th:if="${param.error}">IDまたはパスワードを確認してください。</p>
+                <p class="notice" th:if="${param.registered}">登録が完了しました。ログインしてください。</p>
+                <p th:if="${param.logout}">ログアウトしました。</p>
+                <form th:action="@{/members/login}" method="post" class="stack">
+                    <label>
+                        ユーザーID
+                        <input name="userId" required autocomplete="username">
+                    </label>
+                    <label>
+                        パスワード
+                        <input type="password" name="password" required autocomplete="current-password">
+                    </label>
+                    <button>ログイン</button>
+                </form>
+                <p><a th:href="@{/members/signup}">新規登録</a></p>
+            </section>
+        </main>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
+    </body>
+</html>

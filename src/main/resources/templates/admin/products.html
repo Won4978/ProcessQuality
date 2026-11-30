@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>製品管理 | ProcessQuality</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main>
+    <p class="notice" th:if="${message != null}" th:text="${message}"></p>
+    <p class="error" th:if="${error != null}" th:text="${error}"></p>
+    <div class="admin-heading">
+        <div><h1>製品管理</h1><p>EDPとサイズの登録・検索・修正を行います。</p></div>
+        <a class="button secondary" th:href="@{/admin}">工程進捗へ</a>
+    </div>
+    <section class="panel">
+        <h2>製品登録</h2>
+        <form th:action="@{/admin/products}" method="post" class="filters">
+            <label>EDP<input name="edp" maxlength="5" pattern="M[456][0-9]{3}" required placeholder="M4001"></label>
+            <label>サイズ<select name="size"><option>M4</option><option>M5</option><option>M6</option></select></label>
+            <button>製品登録</button>
+        </form>
+    </section>
+    <section class="panel" th:if="${editProduct != null}">
+        <h2>製品修正</h2>
+        <p class="muted">作業履歴のある製品はEDPのみ修正可能です。修正したEDPは過去の作業一覧にも反映されます。</p>
+        <form th:action="@{/admin/products/{id}/edit(id=${editProduct.productId})}" method="post" class="filters"
+              onsubmit="return confirm('製品情報を修正します。よろしいですか？');">
+            <label>EDP<input name="edp" th:value="${editProduct.edp}" maxlength="5" pattern="M[456][0-9]{3}" required></label>
+            <label>サイズ<select name="size" required>
+                <option value="M4" th:selected="${editProduct.size == 'M4'}">M4</option>
+                <option value="M5" th:selected="${editProduct.size == 'M5'}">M5</option>
+                <option value="M6" th:selected="${editProduct.size == 'M6'}">M6</option>
+            </select></label>
+            <button type="submit">保存</button>
+            <a class="button secondary" th:href="@{/admin/products}">キャンセル</a>
+        </form>
+    </section>
+    <section class="panel tablewrap">
+        <h2>製品一覧</h2>
+        <p th:text="${'全製品：' + totalCount + '件 / 表示：' + #lists.size(products) + '件'}"></p>
+        <form class="filters product-search" th:action="@{/admin/products}" method="get">
+            <label>EDP検索<input name="edp" th:value="${edp}" maxlength="30" placeholder="例：M4001"></label>
+            <button>検索</button>
+            <a class="button secondary" th:href="@{/admin/products}">全件表示</a>
+        </form>
+        <table>
+            <thead><tr><th>EDP</th><th>サイズ</th><th>操作</th></tr></thead>
+            <tbody>
+                <tr th:each="p : ${products}">
+                    <td th:text="${p.edp}"></td><td th:text="${p.size}"></td>
+                    <td><div class="product-actions">
+                        <a class="button secondary small-action" th:href="@{/admin/products(editId=${p.productId},edp=${edp})}">修正</a>
+                        <form th:if="${p.workCount == 0}" th:action="@{/admin/products/{id}/delete(id=${p.productId})}" method="post"
+                              onsubmit="return confirm('この製品を削除します。よろしいですか？');">
+                            <button class="danger-outline" type="submit">削除</button>
+                        </form>
+                        <span class="muted" th:if="${p.workCount > 0}">作業履歴あり</span>
+                    </div></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(products)}"><td colspan="3">該当する製品はありません。</td></tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>工程進捗 | ProcessQuality</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main>
+    <p class="notice" th:if="${message != null}" th:text="${message}"></p>
+    <p class="error" th:if="${error != null}" th:text="${error}"></p>
+    <div class="admin-heading">
+        <div><h1>工程進捗状況</h1><p>現在の工程と作業数量を確認します。</p></div>
+        <a class="button secondary" th:href="@{/admin}">更新</a>
+    </div>
+    <div class="metrics">
+        <div><small>未完了作業</small><strong th:text="${activeCount}"></strong></div>
+        <div><small>作業待ち</small><strong th:text="${waitingCount}"></strong></div>
+        <div><small>作業中</small><strong th:text="${workingCount}"></strong></div>
+        <div><small>完了作業（累計）</small><strong th:text="${completedCount}"></strong></div>
+    </div>
+
+    <!-- 공정별 현재 작업 현황. 완료된 공정은 표시하지 않는다. -->
+    <div class="process-board">
+        <section class="process-column" th:each="entry : ${processGroups}">
+            <h2><span th:text="${@labels.jp(entry.key)}"></span>
+                <span class="process-count" th:text="${#lists.size(entry.value) + '件'}"></span></h2>
+            <p class="muted empty-process" th:if="${#lists.isEmpty(entry.value)}">現在の作業はありません。</p>
+            <article class="process-work" th:each="p, workStat : ${entry.value}"
+                     th:classappend="${workStat.index >= 5 ? ' is-hidden' : ''}">
+                <div class="work-title">
+                    <a th:href="@{/work-orders/{id}(id=${p.workId})}" th:text="${p.workNo}"></a>
+                    <span class="process-status" th:classappend="${p.status == 'IN_PROGRESS' ? ' working' : ' waiting'}" th:text="${@labels.jp(p.status)}"></span>
+                </div>
+                <p class="muted" th:text="${'EDP ' + p.edp + ' / ' + p.size}"></p>
+                <dl class="work-quantities">
+                    <dt>投入数量</dt><dd th:text="${p.inputQuantity + ' EA'}"></dd>
+                    <dt>発見不良・損失</dt><dd class="defect-value" th:text="${p.defectQuantity + ' EA'}"></dd>
+                    <dt>残数量</dt><dd th:text="${(p.inputQuantity - p.defectQuantity) + ' EA'}"></dd>
+                </dl>
+                <form class="work-delete" th:action="@{/admin/work-orders/{id}/delete(id=${p.workId})}" method="post"
+                      onsubmit="return confirm('この作業と関連する工程・不良履歴を削除します。よろしいですか？');">
+                    <button class="danger-outline" type="submit">作業削除</button>
+                </form>
+            </article>
+            <!-- 공정별 5개씩 추가 표시. 전체 작업 건수는 그대로 유지한다. -->
+            <div class="process-more" th:if="${#lists.size(entry.value) > 5}">
+                <button type="button" class="process-more-button" data-show-more>
+                    もっと見る（残り<span data-remaining th:text="${#lists.size(entry.value) - 5}"></span>件）
+                </button>
+                <button type="button" class="process-less-button" data-show-less hidden>折りたたむ</button>
+            </div>
+        </section>
+    </div>
+
+    <section class="panel">
+        <h2>作業番号発行</h2>
+        <form th:action="@{/admin/work-orders}" method="post" class="stack">
+            <div class="work-create-fields">
+                <label>作業番号<input value="自動発行" readonly></label>
+                <label>製品<select name="productId" required>
+                    <option value="">選択してください</option>
+                    <option th:each="p : ${products}" th:value="${p.productId}" th:text="${p.edp + ' / ' + p.size}"></option>
+                </select></label>
+                <label>投入数量<input name="quantity" type="number" min="1" required></label>
+            </div>
+            <p class="muted">作業番号はサイズ別に自動発行されます。（例：M4 → 4001、4002）</p>
+            <button th:disabled="${#lists.isEmpty(products)}">溝加工へ投入</button>
+        </form>
+        <p class="muted" th:if="${#lists.isEmpty(products)}">先に<a th:href="@{/admin/products}">製品管理</a>で製品を登録してください。</p>
+    </section>
+    <a class="button secondary" th:href="@{/work-orders}">全作業一覧へ</a>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script>
+    // 각 공정의 목록을 독립적으로 제어한다. 처음 5건, 더보기마다 5건씩 표시한다.
+    document.querySelectorAll('.process-column').forEach(function (column) {
+        const pageSize = 5;
+        const cards = column.querySelectorAll('.process-work');
+        const more = column.querySelector('[data-show-more]');
+        const less = column.querySelector('[data-show-less]');
+        const remaining = column.querySelector('[data-remaining]');
+        if (!more || !less || !remaining) return;
+
+        let visibleCount = Math.min(pageSize, cards.length);
+        function renderCards() {
+            cards.forEach(function (card, index) {
+                card.classList.toggle('is-hidden', index >= visibleCount);
+            });
+            remaining.textContent = cards.length - visibleCount;
+            more.hidden = visibleCount >= cards.length;
+            less.hidden = visibleCount <= pageSize;
+        }
+        more.addEventListener('click', function () {
+            visibleCount = Math.min(visibleCount + pageSize, cards.length);
+            renderCards();
+        });
+        less.addEventListener('click', function () {
+            visibleCount = Math.min(pageSize, cards.length);
+            renderCards();
+            more.focus();
+        });
+        renderCards();
+    });
+</script>
+</body>
+</html>

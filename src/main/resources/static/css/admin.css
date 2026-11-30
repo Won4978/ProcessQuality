@@ -1,0 +1,40 @@
+/* 관리자 공정 현황 및 제품 관리 */
+.admin-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.admin-heading p { margin: 0; }
+.process-board { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; margin: 24px 0; align-items: start; }
+.process-column { background: #e9e6e0; border: 1px solid #d8d3cb; border-radius: var(--radius); padding: 10px; min-height: 150px; min-width: 0; }
+.process-column h2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 16px; margin: -10px -10px 12px; padding: 13px 12px; background: var(--charcoal); color: white; border-radius: 7px 7px 0 0; border-bottom: 3px solid #e77a32; }
+.process-count { font-size: 12px; font-weight: 600; color: #fff0e4; background: #4a4540; border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
+.process-work { background: white; border: 1px solid var(--line); border-radius: 6px; padding: 13px; margin-top: 10px; box-shadow: 0 1px 3px #292a2c0a; }
+.work-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.work-title a { font-weight: 750; font-size: 17px; overflow-wrap: anywhere; }
+.process-status { font-size: 12px; font-weight: 600; padding: 3px 7px; border-radius: 4px; background: #f0eeea; color: #57524c; }
+.process-status.working { background: var(--orange-light); color: #a4430d; }
+.process-work p { margin: 7px 0 12px; overflow-wrap: anywhere; }
+.work-quantities { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px; margin: 0; font-size: 13px; }
+.work-quantities dt { color: var(--muted); }
+.work-quantities dd { margin: 0; text-align: right; font-weight: 650; white-space: nowrap; }
+.work-quantities dt:last-of-type, .work-quantities dd:last-child { border-top: 1px solid #e7e3dd; padding-top: 7px; }
+.work-quantities dd:last-child { color: var(--green); }
+.defect-value { color: var(--red); }
+.empty-process { padding: 10px 3px; }
+.work-create-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.product-search { margin-bottom: 18px; }
+/* 관리자 수정 및 삭제 버튼 */
+.work-delete { margin-top: 12px; display: flex; justify-content: flex-end; }
+.danger-outline { background: white; color: var(--red); border: 1px solid #d5a19d; padding: 5px 10px; font-size: 13px; }
+.danger-outline:hover { background: #fcebea; color: var(--red); }
+.product-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.product-actions form { margin: 0; }
+.small-action { padding: 5px 10px; font-size: 13px; }
+/* 공정별 작업 목록 더보기 */
+.process-work.is-hidden { display: none; }
+.process-more { display: grid; gap: 6px; margin-top: 12px; }
+.process-more-button, .process-less-button { width: 100%; font-size: 13px; padding: 8px 9px; }
+.process-more-button { background: white; color: var(--orange); border: 1px solid #d4b39a; }
+.process-more-button:hover { background: var(--orange-light); color: var(--orange-hover); }
+.process-less-button { background: transparent; color: var(--muted); border: 1px solid transparent; }
+.process-less-button:hover { background: #dcd8d1; color: var(--charcoal); }
+.process-more button[hidden] { display: none; }
+@media (max-width: 1000px) { .process-board { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 550px) { .process-board, .work-create-fields { grid-template-columns: 1fr; } }
